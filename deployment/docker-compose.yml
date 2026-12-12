@@ -30,7 +30,8 @@ services:
     # 若被隔离,可改用 host 网络模式(取消下行注释):
     # network_mode: host
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/auth/token/', timeout=5)"]
+      # /admin/login/ 未认证时返回 200,可正确反映服务存活(带 4xx 的接口会导致 urlopen 抛错)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/admin/login/', timeout=5)"]
       interval: 30s
       timeout: 5s
       retries: 3
