@@ -1,0 +1,49 @@
+# FinTrack Docker Compose 部署
+#
+# 架构:
+#   - frontend: Nginx(静态资源 + /api 反向代理)
+#   - backend:  Django + gunicorn
+#   - 数据库:   openGauss 6.0.2 位于 openEuler 虚拟机(192.168.100.31:26000),不容器化
+#
+# 使用前提:
+#   1. 虚拟机防火墙已放行 26000 端口
+#   2. openGauss 已创建 fintrack 库与 fintrack_app 用户
+#   3. 项目根目录存在 .env(参考 .env.example)
+#
+# 启动:docker compose -f deployment/docker-compose.yml up -d --build
+# 访问:http://localhost:8080
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.backend
+    container_name: fintrack-backend
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      - DJANGO_DEBUG=False
+    expose:
+      - "8000"
+    # 数据库在虚拟机:容器默认 bridge 网络可直接访问局域网 IP
+    # 若被隔离,可改用 host 网络模式(取消下行注释):
+    # network_mode: host
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/auth/token/', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.frontend
+    container_name: fintrack-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy

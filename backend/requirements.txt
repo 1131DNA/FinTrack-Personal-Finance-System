@@ -1,0 +1,11 @@
+# FinTrack 后端依赖(生产部署与本地开发共用)
+Django==6.1.4
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+django-cors-headers==4.9.0
+django-filter==26.2
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+pandas==3.1.2
+openpyxl==3.1.5
+gunicorn==23.0.0
