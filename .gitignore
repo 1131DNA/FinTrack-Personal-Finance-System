@@ -37,3 +37,6 @@ desktop.ini
 # 其他
 *.sqlite3
 db.sqlite3
+
+# UI 测试截图产物
+backend/screenshots/
