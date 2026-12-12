@@ -18,12 +18,12 @@ class BillParseError(Exception):
 
 
 # 各模板字段名候选(用于自动检测,按命中数打分)
+# 微信账单无"分类"列,实际导入时由用户选择默认分类兜底
 TEMPLATES = {
     'wechat': {
         'date': ['交易时间'],
         'amount': ['金额(元)', '金额'],
         'type': ['收/支'],
-        'category': ['交易类型'],
         'note': ['商品', '交易对方', '备注'],
     },
     'alipay': {
@@ -38,6 +38,10 @@ TEMPLATES = {
 REQUIRED_FIELDS = ['date', 'amount']
 
 
+# 表头特征列名(用于识别 CSV 的表头行)
+HEADER_HINTS = ['交易时间', '交易创建时间', '金额', '收/支', '备注', '商品']
+
+
 def read_file(file, file_type):
     """读取上传文件为 DataFrame。file_type: csv/excel,None 时按扩展名判断。"""
     name = getattr(file, 'name', '') or ''
@@ -47,14 +51,22 @@ def read_file(file, file_type):
         if file_type == 'excel':
             return pd.read_excel(io.BytesIO(file.read()), dtype=str), 'excel'
         content = file.read()
-        # 微信账单 CSV 前 16 行为说明文字,尝试跳过
-        for skip in (16, 0):
+        # 微信/支付宝账单 CSV 前若干行为说明文字:逐个尝试 skip 值,
+        # 选择列名命中"表头特征"最多的结果
+        best_df, best_score = None, -1
+        for skip in range(0, 21):
             try:
                 df = pd.read_csv(io.BytesIO(content), dtype=str, skiprows=skip)
-                if df.shape[1] >= 2:
-                    return df, 'csv'
             except Exception:
                 continue
+            if df.shape[1] < 2:
+                continue
+            cols = [str(c).strip() for c in df.columns]
+            score = sum(1 for hint in HEADER_HINTS if any(hint in c for c in cols))
+            if score > best_score:
+                best_df, best_score = df, score
+        if best_df is not None and best_score >= 2:
+            return best_df.dropna(how='all'), 'csv'
         raise BillParseError('无法解析 CSV 文件,请确认编码与格式')
     except BillParseError:
         raise
@@ -174,7 +186,7 @@ def parse_rows(df, mapping, user, account_id, default_category_id=None, default_
             tx_type = default_type
         data['type'] = tx_type
 
-        # 分类:优先映射列(如微信"交易类型"=餐饮),否则用默认分类
+        # 分类兜底顺序:映射列匹配 → 用户指定默认分类 → 系统"其他收入/其他支出"
         category = None
         cat_col = mapping.get('category')
         if cat_col and cat_col in row:
@@ -182,6 +194,10 @@ def parse_rows(df, mapping, user, account_id, default_category_id=None, default_
             category = Category.objects.filter(user=user, name__iexact=cat_name, kind=tx_type).first()
         if category is None and default_category_id and tx_type != 'transfer':
             category = Category.objects.filter(pk=default_category_id, user=user, kind=tx_type).first()
+        if category is None and tx_type != 'transfer':
+            fallback = {'income': '其他收入', 'expense': '其他支出'}.get(tx_type)
+            if fallback:
+                category = Category.objects.filter(user=user, kind=tx_type, name=fallback).first()
         if category is None and tx_type != 'transfer':
             errors.append('无法匹配分类')
         data['category'] = category.id if category else None
@@ -193,12 +209,10 @@ def parse_rows(df, mapping, user, account_id, default_category_id=None, default_
             note = str(row[note_col]).strip()[:200]
         data['note'] = note
 
-        # 重复检测
+        # 重复检测:仅标记,不影响数据有效性(用户可自行决定是否导入)
         duplicate = False
         if dt is not None and amount is not None:
             duplicate = (account.id, round(amount, 2), dt, note) in existing
-        if duplicate:
-            errors.append('疑似重复记录')
 
         results.append({'data': data, 'valid': not errors, 'errors': errors, 'duplicate': duplicate})
     return results
