@@ -10,8 +10,8 @@
 |----|------|
 | 仓库名称 | FinTrack-Personal-Finance-System |
 | 仓库简介 | 基于 Vue 3、Django REST Framework 和 openGauss 的大学生个人财务管理与消费分析系统,支持多账户收支管理、预算管理、消费分析和 CSV/Excel 账单导入,采用 Docker 容器化部署 |
-| 仓库链接 | **⏳ 待发布后填写(尚未发布,禁止编造地址)** |
-| 分支 | main |
+| 仓库链接 | **https://github.com/1131DNA/FinTrack-Personal-Finance-System**(2026-12-12 已发布) |
+| 分支 | master |
 | 许可证 | 暂无(课程项目,如需要可加 MIT) |
 
 > ⚠️ 发布前必须确认:仓库历史无密码/密钥(已检查通过),`.env` 未入库(已检查通过)。
@@ -178,5 +178,5 @@ docker compose -f deployment/docker-compose.yml up -d --build
 | .gitignore 覆盖 | ✅ venv/node_modules/__pycache__/sqlite/截图/个人文件 |
 | Docker 镜像构建 | ✅ 实测通过(2026-12-12) |
 | Docker 容器启动(Nginx 反代 + 登录全流程) | ✅ 实测通过(2026-12-12,SQLite 模式) |
-| Docker + openGauss 组合实测 | ⏳ 未验证(待虚拟机恢复后补测) |
-| GitHub 发布 | ⏳ 待用户登录授权后执行 |
+| Docker + openGauss 组合实测 | ✅ 实测通过(2026-12-12:容器迁移连接 openGauss、healthcheck healthy、注册用户真实落库 openGauss) |
+| GitHub 发布 | ✅ 已发布(2026-12-12,见上方链接) |
