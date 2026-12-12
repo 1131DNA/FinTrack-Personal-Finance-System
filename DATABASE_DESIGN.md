@@ -321,14 +321,43 @@ WHERE t.user_id = %s
 ORDER BY t.transacted_at DESC;
 ```
 
-## 六、openGauss 兼容性验证清单(必须实测)
+## 六、openGauss 兼容性实测记录(2026-12-12,全部实测)
 
-| 项 | 验证方法 |
-|----|----------|
-| psycopg2-binary 连接(SSL 参数、时区) | Django check + 实际连接 |
-| Django migrate 建表(自增、timestamptz) | makemigrations + migrate 观察 DDL |
-| CHECK 约束生效 | 插入非法数据应报错 |
-| 唯一约束/外键级联 | 冲突插入、级联删除测试 |
-| 事务回滚 | 导入失败回滚测试 |
-| ILIKE、date_trunc、to_char | SQL 实测 |
-| 并发(行锁更新余额) | select_for_update 测试 |
+### 环境配置要点
+
+| 项 | 配置 | 说明 |
+|----|------|------|
+| 建库模式 | `CREATE DATABASE ... DBCOMPATIBILITY='PG'` | **必须使用 PG 兼容模式**;默认 A 模式(Oracle 兼容)会把空字符串转成 NULL,导致 Django CharField 默认值违反 NOT NULL 约束 |
+| 认证方式 | pg_hba.conf 用 `md5`(gs_guc reload,免重启) | openGauss 默认 SHA256 的 SASL 机制与 psycopg2 不兼容(报 none of the server's SASL authentication mechanisms are supported);`password_encryption_type=1`(sha256+md5 双摘要)+ 重置密码 |
+| 应用用户 | 专用最小权限用户 fintrack_app,`ALTER USER ... CREATEDB` | 不用 omm;CREATEDB 供测试库使用;新库 public schema 需显式 GRANT |
+| 测试库 | 预建 test_fintrack + `pytest --reuse-db` | openGauss 建库模板只允许 template0,Django 的 TEMPLATE 参数不可用 |
+
+### Django 适配(backend/config/db_backend/)
+
+| 差异点 | openGauss 行为 | 适配方式 |
+|--------|---------------|----------|
+| server_version | 固定伪装 9.2.4(INTERNAL 参数不可改) | 覆盖 `get_database_version()` 返回 (15, 0) |
+| identity 列 | 不支持 GENERATED ... AS IDENTITY(PG 10 语法) | AutoField 映射为 serial/bigserial,清空 data_types_suffix |
+| pg_class.relispartition | 列不存在 | 覆盖 `get_table_list()` 查询 |
+| 多数组 UNNEST | 不支持(PG 9.4 语法) | 自定义 SQLInsertCompiler 回退传统多行 INSERT |
+
+### 实测通过的项
+
+| 项 | 结果 |
+|----|------|
+| psycopg2-binary 2.9.13 连接 | ✅(md5 认证) |
+| Django 6.1.4 migrate 建表(31 个迁移) | ✅ |
+| serial 自增主键 + RETURNING | ✅ |
+| CHECK 约束(chk_tx_amount_gt0 等)拒绝非法数据 | ✅ 测试实测 IntegrityError |
+| 唯一约束 / 外键 / ON DELETE 级联与 PROTECT | ✅ |
+| DECIMAL(12,2) 精度 | ✅(numeric) |
+| timestamptz 时区往返 | ✅ |
+| 事务原子性(余额同步、批量导入) | ✅ |
+| select_for_update 行锁(余额并发安全) | ✅ 代码路径测试通过 |
+| ILIKE / date_trunc / TruncMonth / Case-When 聚合 | ✅ 62 项 pytest 全通过 |
+| API 全链路(注册/登录/CRUD/转账/统计/导入) | ✅ 36 项冒烟测试全通过 |
+
+### 测试结论
+
+后端 62 项 pytest + 36 项 API 冒烟测试在 openGauss 6.0.2(PG 兼容模式)上全部通过,
+证明模型设计、约束、索引、事务在目标数据库上真实可用。

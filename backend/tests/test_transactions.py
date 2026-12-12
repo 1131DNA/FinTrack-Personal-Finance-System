@@ -80,13 +80,13 @@ class TestTransactionCreate:
         assert resp.status_code == 400
 
     def test_db_check_constraint_blocks_invalid_type(self, client, accounts, categories, now):
-        """绕过 API 直接写库:CHECK 约束拒绝非法类型。"""
+        """绕过 API 直接写库:CHECK 约束拒绝非法类型(长度 ≤10 避免 varchar 先拦截)。"""
         from django.db import IntegrityError
 
         with pytest.raises(IntegrityError):
             Transaction.objects.create(
                 user=accounts['a1'].user, account=accounts['a1'], category=categories['income'],
-                type='invalid_type', amount=100, transacted_at=now,
+                type='bad_type', amount=100, transacted_at=now,
             )
 
 

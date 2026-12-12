@@ -87,7 +87,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': env('DB_ENGINE', 'django.db.backends.sqlite3'),
+        'ENGINE': 'config.db_backend' if env('DB_ENGINE') == 'django.db.backends.postgresql' else env('DB_ENGINE', 'django.db.backends.sqlite3'),
         'NAME': env('DB_NAME', BASE_DIR / 'db.sqlite3'),
         'USER': env('DB_USER', ''),
         'PASSWORD': env('DB_PASSWORD', ''),
@@ -97,6 +97,8 @@ DATABASES = {
         'OPTIONS': {
             # openGauss 下 characterEncoding 等参数按需开启,避免 PG 特有选项报错
         },
+        # openGauss 只允许 template0 作建库模板,测试库改为预建 + pytest --reuse-db
+        'TEST': {'NAME': 'test_fintrack'},
     }
 }
 
