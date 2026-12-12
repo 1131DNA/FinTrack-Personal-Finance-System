@@ -1,0 +1,23 @@
+{
+  "name": "fintrack-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.22.0",
+    "echarts": "^6.1.0",
+    "element-plus": "^2.14.9",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "vite": "^6.4.6"
+  }
+}

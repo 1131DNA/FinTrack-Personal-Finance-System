@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Django
+*.log
+backend/staticfiles/
+backend/media/
+
+# 环境变量与密钥(严禁提交)
+.env
+*.env.local
+backend/.env
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# 其他
+*.sqlite3
+db.sqlite3
