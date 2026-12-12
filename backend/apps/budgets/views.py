@@ -22,6 +22,7 @@ class BudgetViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = BudgetSerializer
+    pagination_class = None  # 预算按月创建,数量少,返回完整列表
 
     def get_queryset(self):
         return Budget.objects.filter(user=self.request.user).prefetch_related('details__category').order_by('-month')

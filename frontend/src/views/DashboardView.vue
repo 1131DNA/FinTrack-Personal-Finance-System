@@ -2,7 +2,7 @@
   <div class="page-container" v-loading="loading">
     <div class="page-header">
       <div>
-        <div class="page-title">仪表盘</div>
+        <div class="page-title">首页</div>
         <div class="page-subtitle">欢迎回来,{{ displayName }} · 这里是你的财务概览</div>
       </div>
     </div>
@@ -47,20 +47,42 @@
       </el-col>
     </el-row>
 
-    <!-- 预算进度 -->
-    <div class="card-container" v-if="data.budget">
+    <!-- 预算仪表盘 -->
+    <div class="card-container budget-card">
       <div class="card-title">
-        本月预算
-        <span v-if="data.budget.over" class="over-tag">已超支</span>
-        <span v-else class="ok-tag">剩余 ¥{{ data.budget.remaining }}</span>
+        本月预算使用情况
+        <template v-if="data.budget">
+          <span v-if="data.budget.over" class="over-tag">已超支</span>
+          <span v-else class="ok-tag">剩余 ¥{{ data.budget.remaining }}</span>
+          <span class="budget-total">已用 ¥{{ data.budget.spent }} / 预算 ¥{{ data.budget.total }}</span>
+        </template>
       </div>
-      <el-progress
-        :percentage="Math.min(Math.round(data.budget.ratio * 100), 100)"
-        :status="data.budget.over ? 'exception' : undefined"
-        :stroke-width="14"
-      />
-      <div class="budget-nums">
-        已用 ¥{{ data.budget.spent }} / 预算 ¥{{ data.budget.total }}
+      <div v-if="data.budget" class="budget-body">
+        <div class="gauge-wrap">
+          <div ref="gaugeRef" class="gauge"></div>
+        </div>
+        <div class="category-percent">
+          <div class="cat-heading">各项支出占比</div>
+          <div v-for="item in categoryPercents" :key="item.name" class="cat-row">
+            <span class="cat-name">{{ item.name }}</span>
+            <el-progress
+              :percentage="item.percent"
+              :stroke-width="8"
+              :color="data.budget.over ? '#f56c6c' : '#409eff'"
+              class="cat-progress"
+            />
+            <span class="cat-value">{{ item.percent }}%</span>
+            <span class="cat-amount">¥{{ item.value }}</span>
+          </div>
+          <div v-if="!categoryPercents.length" class="cat-empty">
+            本月暂无支出记录
+          </div>
+        </div>
+      </div>
+      <div v-else class="budget-empty">
+        <el-empty description="还没有设置本月预算" :image-size="70">
+          <el-button type="primary" size="small" @click="$router.push('/budgets')">去设置预算</el-button>
+        </el-empty>
       </div>
     </div>
 
@@ -114,7 +136,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
 import * as echarts from 'echarts'
 import { useAuthStore } from '../stores/auth'
 import { analyticsApi } from '../api'
@@ -125,9 +147,12 @@ const data = ref({ recent_transactions: [], budget: null })
 const displayName = computed(() => auth.user?.nickname || auth.user?.username || '')
 const trendRef = ref()
 const pieRef = ref()
+const gaugeRef = ref()
 const pieEmpty = ref(true)
+const categoryPercents = ref([])
 let trendChart = null
 let pieChart = null
+let gaugeChart = null
 
 function typeTag(type) {
   return { income: 'success', expense: 'danger', transfer: 'info' }[type]
@@ -165,22 +190,72 @@ function renderPie(pieData) {
   })
 }
 
+function renderGauge(ratio, over) {
+  gaugeChart = echarts.init(gaugeRef.value)
+  const color = over ? '#f56c6c' : '#409eff'
+  gaugeChart.setOption({
+    series: [
+      {
+        type: 'gauge',
+        startAngle: 220,
+        endAngle: -40,
+        min: 0,
+        max: 100,
+        progress: { show: true, width: 14, itemStyle: { color } },
+        axisLine: { lineStyle: { width: 14, color: [[1, '#eef1f6']] } },
+        axisTick: { show: false },
+        splitLine: { show: false },
+        axisLabel: { show: false },
+        pointer: { show: false },
+        anchor: { show: false },
+        title: { show: true, offsetCenter: [0, '36%'], fontSize: 12, color: '#909399' },
+        detail: {
+          valueAnimation: true,
+          offsetCenter: [0, '-6%'],
+          fontSize: 26,
+          fontWeight: 700,
+          formatter: '{value}%',
+          color,
+        },
+        data: [{ value: Math.min(Number((ratio * 100).toFixed(1)), 100), name: '支出 / 预算' }],
+      },
+    ],
+  })
+}
+
 function resize() {
   trendChart?.resize()
   pieChart?.resize()
+  gaugeChart?.resize()
 }
 
 onMounted(async () => {
   try {
+    const now = new Date()
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const [dash, trend, pie] = await Promise.all([
       analyticsApi.dashboard(),
       analyticsApi.trend(6),
-      analyticsApi.categoryPie(),
+      analyticsApi.categoryPie({ month }),
     ])
     data.value = dash
     renderTrend(trend.months)
     pieEmpty.value = pie.data.length === 0
+    // 各分类支出占比(百分比保留 1 位)
+    const total = pie.data.reduce((s, d) => s + Number(d.value), 0)
+    categoryPercents.value = total
+      ? pie.data.map((d) => ({
+          name: d.name,
+          value: d.value,
+          percent: Number(((Number(d.value) / total) * 100).toFixed(1)),
+        }))
+      : []
+    // 饼图(v-else 分支)与预算卡片(v-if)的 DOM 需等待响应式更新后再初始化
+    await nextTick()
     if (!pieEmpty.value) renderPie(pie.data)
+    if (data.value.budget) {
+      renderGauge(data.value.budget.ratio, data.value.budget.over)
+    }
   } finally {
     loading.value = false
   }
@@ -191,6 +266,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', resize)
   trendChart?.dispose()
   pieChart?.dispose()
+  gaugeChart?.dispose()
 })
 </script>
 
@@ -251,13 +327,86 @@ onBeforeUnmount(() => {
   padding: 2px 8px;
   border-radius: 10px;
 }
-.budget-nums {
-  margin-top: 8px;
+.budget-total {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: #909399;
+}
+.budget-card {
+  margin-bottom: 16px;
+}
+.budget-body {
+  display: flex;
+  gap: 32px;
+  align-items: stretch;
+}
+.gauge-wrap {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px dashed #e4e7ed;
+  padding-right: 24px;
+}
+.gauge {
+  width: 220px;
+  height: 190px;
+}
+.category-percent {
+  flex: 1;
+  min-width: 0;
+}
+.cat-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
+  margin-bottom: 10px;
+}
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.cat-name {
+  width: 90px;
+  font-size: 13px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cat-progress {
+  flex: 1;
+}
+.cat-value {
+  width: 52px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #606266;
+  text-align: right;
+  flex-shrink: 0;
+}
+.cat-amount {
+  width: 80px;
+  font-size: 12px;
+  color: #909399;
+  text-align: right;
+  flex-shrink: 0;
+}
+.cat-empty {
+  padding: 24px 0;
+  text-align: center;
   font-size: 13px;
   color: #909399;
 }
+.budget-empty {
+  padding: 10px 0;
+}
 .chart-row {
-  margin-top: 16px;
+  margin-top: 0;
 }
 .chart-row .card-container {
   margin-bottom: 16px;
@@ -270,5 +419,18 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+@media (max-width: 768px) {
+  .budget-body {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .gauge-wrap {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px dashed #e4e7ed;
+    padding-right: 0;
+    padding-bottom: 12px;
+  }
 }
 </style>

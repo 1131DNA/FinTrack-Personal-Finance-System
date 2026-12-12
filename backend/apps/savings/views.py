@@ -16,6 +16,7 @@ class SavingsGoalViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = SavingsGoalSerializer
+    pagination_class = None  # 储蓄目标数量少,返回完整列表
 
     def get_queryset(self):
         return SavingsGoal.objects.filter(user=self.request.user).prefetch_related('records').order_by('-created_at')

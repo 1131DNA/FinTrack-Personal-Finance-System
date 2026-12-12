@@ -6,7 +6,7 @@
         <span class="logo-text">FinTrack</span>
       </div>
       <el-menu :default-active="$route.path" router class="menu">
-        <el-menu-item index="/dashboard"><el-icon><Odometer /></el-icon>仪表盘</el-menu-item>
+        <el-menu-item index="/dashboard"><el-icon><Odometer /></el-icon>首页</el-menu-item>
         <el-menu-item index="/transactions"><el-icon><List /></el-icon>交易记录</el-menu-item>
         <el-menu-item index="/accounts"><el-icon><Wallet /></el-icon>账户管理</el-menu-item>
         <el-menu-item index="/categories"><el-icon><Menu /></el-icon>分类管理</el-menu-item>

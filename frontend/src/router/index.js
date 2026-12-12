@@ -19,7 +19,7 @@ const routes = [
     component: () => import('../layouts/MainLayout.vue'),
     redirect: '/dashboard',
     children: [
-      { path: 'dashboard', name: 'Dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: '仪表盘' } },
+      { path: 'dashboard', name: 'Dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: '首页' } },
       { path: 'accounts', name: 'Accounts', component: () => import('../views/AccountsView.vue'), meta: { title: '账户管理' } },
       { path: 'transactions', name: 'Transactions', component: () => import('../views/TransactionsView.vue'), meta: { title: '交易记录' } },
       { path: 'categories', name: 'Categories', component: () => import('../views/CategoriesView.vue'), meta: { title: '分类管理' } },
